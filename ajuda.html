@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Manual do Sistema{% endblock %}
+
+{% block content %}
+<style>
+    .help-container {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 10px;
+    }
+    .help-section {
+        background: var(--bg-card, #ffffff);
+        border-radius: 10px;
+        padding: 25px;
+        margin-bottom: 25px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        border: 1px solid var(--border-color, #e0e0e0);
+    }
+    .help-section h2 {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--primary, #4361ee);
+        margin-top: 0;
+        border-bottom: 2px solid var(--border-color, #e0e0e0);
+        padding-bottom: 12px;
+        font-size: 1.5rem;
+    }
+    .help-section h2 .material-icons-round {
+        font-size: 32px;
+    }
+    .help-section p {
+        line-height: 1.6;
+        font-size: 1rem;
+    }
+    .help-section ul {
+        margin-left: 20px;
+        margin-bottom: 15px;
+    }
+    .help-section li {
+        margin-bottom: 10px;
+        line-height: 1.5;
+    }
+    .highlight-danger { color: #dc3545; font-weight: bold; }
+    .highlight-primary { color: #4361ee; font-weight: bold; }
+</style>
+
+<div class="help-container">
+    <div class="help-section">
+        <h2><span class="material-icons-round">dashboard</span> 1. Visão Geral (Dashboard)</h2>
+        <p>O Dashboard é o painel de controle principal. Aqui você tem uma visão em tempo real de como está o acervo da empresa.</p>
+        <ul>
+            <li><strong>Indicadores:</strong> Mostra o total de equipamentos, quantos estão disponíveis, quantos em uso no momento e quantos quebrados.</li>
+            <li><strong>Cronograma de Agendamento:</strong> Mostra uma linha do tempo com os equipamentos reservados para os próximos dias, para você se programar.</li>
+            <li><strong>Aviso de Atraso:</strong> Se um responsável pegar um equipamento e não devolver após 5 horas, o sistema destacará o item em vermelho no painel de "Em Uso Agora".</li>
+        </ul>
+    </div>
+
+    <div class="help-section">
+        <h2><span class="material-icons-round">calendar_today</span> 2. Agendamentos</h2>
+        <p>O módulo de agendamento evita conflitos e garante que os colaboradores tenham os equipamentos quando precisarem.</p>
+        <ul>
+            <li>Acesse a tela de Agendamento, escolha a data e o horário (ex: 07:00 às 11:30).</li>
+            <li>O sistema filtrará automaticamente no mapa (grid) apenas os equipamentos que estão <strong>livres</strong> naquele horário.</li>
+            <li>No momento de registrar a saída, o sistema dará baixa no agendamento automaticamente. Se outra pessoa tentar retirar o item agendado, o sistema exibirá um <span class="highlight-danger">alerta de conflito</span>.</li>
+        </ul>
+    </div>
+
+    <div class="help-section">
+        <h2><span class="material-icons-round">inventory_2</span> 3. Inventário, Importação e Etiquetas</h2>
+        <p>Gerencie a entrada de novos equipamentos no acervo da instituição.</p>
+        <ul>
+            <li><strong>Cadastro Manual:</strong> O Patrimônio/ID deve ser sempre numérico. Se você digitar apenas "1", o sistema converterá automaticamente para <span class="highlight-primary">"00001"</span>.</li>
+            <li><strong>Importação via Excel:</strong> Permite cadastrar dezenas de equipamentos de uma vez. Baixe a planilha de exemplo. <span class="highlight-danger">Regra de Segurança:</span> Se a planilha contiver um ID que já está cadastrado, a importação inteira será bloqueada para evitar duplicações.</li>
+            <li><strong>Exportação:</strong> Na tela de inventário, clique em "Exportar" para baixar uma planilha completa com o status de todos os ativos.</li>
+            <li><strong>Gerar QR Codes:</strong> Selecione os itens e escolha o formato. As etiquetas são padronizadas na horizontal: <em>NOME na esquerda, QR Code no meio, PATRIMÔNIO na direita</em>, facilitando a leitura.</li>
+        </ul>
+    </div>
+
+    <div class="help-section">
+        <h2><span class="material-icons-round">swap_horiz</span> 4. Saídas e Devoluções</h2>
+        <p>A rotina diária do sistema. Use um leitor USB, a câmera do celular ou digite o código manualmente (ex: digitar "5" vira "00005").</p>
+        <ul>
+            <li><strong>Nova Saída:</strong> Bipe os equipamentos, informe o nome do responsável e o setor/destino. O sistema gravará a hora exata da retirada.</li>
+            <li><span class="highlight-danger">Trava de Segurança (Saída):</span> O sistema emitirá um alerta sonoro e bloqueará a saída se o equipamento estiver "Em manutenção", "Inativo", ou já "Em uso". Também bloqueará se o professor tiver pendências em atraso.</li>
+            <li><strong>Nova Devolução:</strong> Bipe os equipamentos para retorná-los ao estoque.</li>
+            <li><span class="highlight-danger">Trava de Segurança (Devolução):</span> Se você bipar um item que já consta como "Disponível", o sistema avisará e não adicionará o item na lista novamente.</li>
+        </ul>
+    </div>
+
+    <div class="help-section">
+        <h2><span class="material-icons-round">build_circle</span> 5. Manutenção e Defeitos</h2>
+        <p>Se um colaborador relatar que um equipamento está com defeito, registre no sistema para não perdê-lo de vista.</p>
+        <ul>
+            <li>Acesse Manutenção > Reportar Defeito. Bipe o equipamento e descreva o problema.</li>
+            <li>O equipamento mudará o status para <span class="highlight-danger">"Em manutenção"</span> e não poderá ser emprestado e nem agendado para ninguém.</li>
+            <li>Quando o técnico consertar, acesse "Gerenciar Chamados" e clique em Resolver. O equipamento voltará a ficar disponível.</li>
+        </ul>
+    </div>
+
+    <div class="help-section">
+        <h2><span class="material-icons-round">admin_panel_settings</span> 6. Administração e Encerramento</h2>
+        <p>Ações exclusivas para o Administrador do sistema.</p>
+        <ul>
+            <li><strong>Menu Configurações:</strong> Onde você pode criar novos usuários com permissões limitadas e baixar o Backup do Banco de Dados (.db).</li>
+            <li><strong>Sair (Logout):</strong> Desloga apenas o seu usuário, mas mantém o sistema ligado para outros acessarem.</li>
+            <li><strong>Botão Vermelho (Desligar Sistema):</strong> Encerra completamente o servidor no computador. Nenhuma máquina da rede conseguirá acessar o sistema até que o programa seja aberto novamente no PC principal.</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block page_title %}Gestão de Ativos{% endblock %} - Acervo TI</title> 
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+    <!-- Meta tag de segurança CSRF para requisições via JS -->
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <!-- DataTables CSS (Estilo Profissional de Tabela) -->
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.1/css/buttons.dataTables.min.css">
+
+    <!-- jQuery e DataTables JS (Movido para o head para garantir carregamento correto) -->
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/dataTables.buttons.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/pdfmake.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/vfs_fonts.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.html5.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.colVis.min.js"></script>
+    
+    <!-- SweetAlert2 (Alertas Bonitos) -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <!-- Correção global para Modo Escuro (Calendários, Relógios e Inputs) -->
+    <style>
+        body.dark-mode {
+            color-scheme: dark; /* Transforma os popups de calendário e relógio do navegador para o modo escuro */
+        }
+        body.dark-mode input, 
+        body.dark-mode select, 
+        body.dark-mode textarea {
+            color: #ffffff !important;
+            background-color: #2b2b36 !important;
+            border-color: #44445a !important;
+        }
+    </style>
+
+</head>
+<body data-flash-messages="{{ get_flashed_messages(with_categories=true) | tojson }}">
+    <!-- Script Anti-Flash (Executa antes da renderização visual) -->
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('theme') || 'light-mode';
+            if (savedTheme === 'dark-mode') document.body.classList.add('dark-mode');
+        })();
+    </script>
+
+    <!-- Overlay de Loading Global -->
+    <div class="global-loader" id="globalLoader">
+        <div class="spinner"></div>
+        <div class="loader-text">Processando...</div>
+    </div>
+
+    <!-- Overlay para Menu Mobile -->
+    <div class="sidebar-overlay"></div>
+
+    <div class="sidebar">
+        <div class="brand-block" style="text-align: center; padding: 25px 15px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); margin-bottom: 15px; position: relative;">
+            <!-- Botão de Fechar Menu (Mobile) -->
+            <button class="sidebar-close-btn" id="sidebarCloseBtn" style="position: absolute; top: 10px; right: 10px;">
+                <span class="material-icons-round">close</span>
+            </button>
+            
+            <!-- Logo Maior e com leve sombra -->
+            <img src="{{ url_for('static', filename='favicon.png') }}" alt="Logo Empresa" style="max-width: 85px; height: auto; margin-bottom: 12px; border-radius: 8px; filter: drop-shadow(0px 4px 6px rgba(0,0,0,0.3));">
+            
+            <!-- Nome Principal -->
+            <h3 style="color: #ffffff; margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: 0.5px;">Acervo TI</h3>
+            
+            <!-- Subtítulo -->
+            <span style="color: #9ba1a6; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; display: block; margin-top: 4px;">Gestão de Ativos</span>
+        </div>
+        <nav>
+            <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint == 'dashboard' else '' }}">
+                <span class="material-icons-round">dashboard</span>
+                Dashboard
+            </a>
+            <a href="{{ url_for('agendamento') }}" class="{{ 'active' if request.endpoint == 'agendamento' else '' }}">
+                <span class="material-icons-round">calendar_today</span>
+                Agendamento
+            </a>
+            
+            <!-- Inventário: Só para quem tem Permissão de Cadastro/Gestão --> 
+            {% if session.perm_cadastro %}
+            <a href="{{ url_for('inventory.inventario') }}" class="{{ 'active' if request.endpoint in ['inventory.inventario', 'inventory.cadastro', 'inventory.editar', 'historico'] else '' }}">
+                <span class="material-icons-round">inventory_2</span>
+                Inventário
+            </a>
+            {% endif %}
+
+            {% if session.perm_movimentacao %}
+            
+            <!-- MENU SAÍDAS -->
+            <button class="nav-dropdown-btn" onclick="toggleSidebarMenu('menuSaidas', this)">
+                <span class="material-icons-round">output</span>
+                Saídas
+                <span class="material-icons-round arrow-icon">expand_more</span>
+            </button>
+            <div class="nav-submenu" id="menuSaidas">
+                <a href="{{ url_for('movements.registrar_sessao') }}" class="{{ 'active' if request.endpoint == 'movements.registrar_sessao' else '' }}">Nova Saída</a>
+                <a href="{{ url_for('movements.sessoes') }}" class="{{ 'active' if request.endpoint == 'movements.sessoes' else '' }}">Histórico Saídas</a>
+            </div>
+
+            <!-- MENU DEVOLUÇÕES -->
+            <button class="nav-dropdown-btn" onclick="toggleSidebarMenu('menuDevolucoes', this)">
+                <span class="material-icons-round">input</span>
+                Devoluções
+                <span class="material-icons-round arrow-icon">expand_more</span>
+            </button>
+            <div class="nav-submenu" id="menuDevolucoes">
+                <a href="{{ url_for('movements.registrar_devolucao') }}" class="{{ 'active' if request.endpoint == 'movements.registrar_devolucao' else '' }}">Nova Devolução</a>
+                <a href="{{ url_for('movements.historico_devolucoes') }}" class="{{ 'active' if request.endpoint == 'movements.historico_devolucoes' else '' }}">Histórico Devoluções</a>
+            </div>
+
+            <!-- MENU MANUTENÇÃO (Opcional agrupar também) -->
+            <button class="nav-dropdown-btn" onclick="toggleSidebarMenu('menuManutencao', this)">
+                <span class="material-icons-round">build_circle</span>
+                Manutenção
+                <span class="material-icons-round arrow-icon">expand_more</span>
+            </button>
+            <div class="nav-submenu" id="menuManutencao">
+                <a href="{{ url_for('maintenance.nova_manutencao') }}" class="{{ 'active' if request.endpoint in ['maintenance.nova_manutencao', 'maintenance.reportar_problema'] else '' }}">Reportar Defeito</a>
+                <a href="{{ url_for('maintenance.problemas') }}" class="{{ 'active' if request.endpoint == 'maintenance.problemas' else '' }}">Gerenciar Chamados</a>
+            </div>
+
+            {% endif %}
+
+            {% if session.perm_cadastro %}
+            <a href="{{ url_for('historico_geral') }}" class="{{ 'active' if request.endpoint == 'historico_geral' else '' }}">
+                <span class="material-icons-round">history</span>
+                Histórico Geral
+            </a>
+            {% endif %}
+        </nav>
+    </div>
+
+    <div class="main-content" style="flex-grow: 1; display: flex; flex-direction: column;">
+        <header class="top-header">
+            <div class="header-left" style="display: flex; align-items: center; gap: 15px;">
+                <button class="mobile-menu-btn" aria-label="Abrir Menu">
+                    <span class="material-icons-round">menu</span>
+                </button>
+                <h1 class="page-title">
+                    {{ self.page_title() }}
+                </h1>
+            </div>
+            
+            <div class="header-right">
+
+                {% if request.args.get('kiosk') %}
+                <a href="{{ url_for('auth.logout') }}" class="kiosk-exit">
+                    <span class="material-icons-round">logout</span> Sair
+                </a>
+                {% endif %}
+
+                <!-- Botão Ajuda -->
+                <a href="{{ url_for('ajuda') }}" class="icon-btn" title="Ajuda / Suporte">
+                    <span class="material-icons-round">help_outline</span>
+                </a>
+
+                <!-- Botão Desligar Sistema (Apenas Admin) -->
+                {% if session.perm_config %}
+                <form action="{{ url_for('desligar_sistema') }}" method="POST" style="display: inline-block; margin-right: 5px;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <button type="submit" title="Desligar Servidor" style="display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; border: none; background: #dc3545; color: white; cursor: pointer; box-shadow: 0 2px 5px rgba(220,53,69,0.3);" onclick="return confirm('ATENÇÃO: Tem certeza que deseja encerrar o sistema? O servidor será desligado e ninguém conseguirá acessar até você abrir o programa novamente no computador principal.');">
+                        <span class="material-icons-round">power_settings_new</span>
+                    </button>
+                </form>
+                {% endif %}
+
+                <!-- Botão Tema -->
+                <button class="theme-btn" style="background: none; border: 1px solid var(--border-color); color: var(--text-muted); width: 40px; height: 40px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+                    <span class="material-icons-round icon-sun">light_mode</span>
+                    <span class="material-icons-round icon-moon" style="display: none;">dark_mode</span>
+                </button>
+
+                <!-- Dropdown Usuário -->
+                <div class="user-dropdown">
+                    <button class="user-btn" onclick="toggleUserMenu()">
+                        <span class="username">{{ session['username'] }}</span>
+                        <div class="avatar">{{ session['username'][0]|upper if session['username'] else '?' }}</div>
+                    </button>
+                    <div class="dropdown-menu" id="userMenu">
+                        {% if session.perm_config %}
+                        <a href="{{ url_for('settings.configuracoes') }}"><span class="material-icons-round">settings</span> Configurações</a>
+                        <a href="{{ url_for('atalhos_acesso') }}" target="_blank"><span class="material-icons-round">qr_code_2</span> QRs de Acesso</a>
+                        {% endif %}
+                        <a href="{{ url_for('auth.logout') }}" style="color: var(--danger);"><span class="material-icons-round">logout</span> Sair</a>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="content-wrapper" style="padding-top: 30px; flex-grow: 1;">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="alert {{ category }}">{{ message }}</div>
+                    {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+    <!-- Todo o JavaScript agora está centralizado no script.js -->
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

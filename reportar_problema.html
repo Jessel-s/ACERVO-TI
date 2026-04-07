@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Reportar Problema{% endblock %}
+
+{% block content %}
+<div class="d-flex" style="justify-content: center;">
+    <div class="form-container card" style="max-width: 800px; width: 100%;">
+        
+        <div class="card-header">Reportar Problema para: {{ notebook['id'] }}</div>
+        <p style="color: var(--text-muted); margin-top: -10px; margin-bottom: 20px;">Modelo: {{ notebook['modelo'] }}</p>
+
+        <form method="POST">
+            <!-- CSRF Token -->
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label>Tipo do Problema</label>
+                <input type="text" name="tipo_problema" placeholder="EX: TELA QUEBRADA, TECLADO..." required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+            </div>
+
+            <div class="form-group">
+                <label>Descrição Detalhada</label>
+                <textarea name="descricao" rows="4" placeholder="Descreva o defeito..." required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()"></textarea>
+            </div>
+
+            <div class="alert info" style="margin-top: 20px; background-color: rgba(59, 130, 246, 0.1); color: var(--info); padding: 1rem; border-radius: var(--radius); display: flex; align-items: center; gap: 1rem;">
+                <span class="material-icons-round">info</span>
+                <span>Ao reportar, o status do ativo será alterado para <strong>"Em manutenção"</strong> e ele não poderá ser emprestado.</span>
+            </div>
+
+            <div class="actions" style="margin-top: 30px;">
+                <button type="submit" class="btn btn-primary" style="flex: 1;">
+                    <span class="material-icons-round">report_problem</span> Confirmar Reporte
+                </button>
+                <a href="{% if request.args.get('kiosk') %}{{ url_for('maintenance.nova_manutencao', kiosk=1) }}{% else %}{{ url_for('dashboard') }}{% endif %}" class="btn btn-outline" style="flex: 1;">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Notificações Padronizadas
+    document.addEventListener('DOMContentLoaded', function() {
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 4000,
+            timerProgressBar: true,
+            didOpen: (toast) => {
+                toast.addEventListener('mouseenter', Swal.stopTimer)
+                toast.addEventListener('mouseleave', Swal.resumeTimer)
+            }
+        });
+
+        const flashMessages = {{ get_flashed_messages(with_categories=true) | tojson }};
+        if (flashMessages) {
+            flashMessages.forEach(([category, message]) => {
+                Toast.fire({ icon: category === 'message' ? 'info' : category, title: message });
+            });
+        }
+    });
+</script>
+{% endblock %}

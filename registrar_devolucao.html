@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Registrar Devolução de Ativos{% endblock %}
+
+{% block content %}
+<div class="d-flex" style="justify-content: center;">
+    <div class="form-container card" style="max-width: 800px; width: 100%;">
+        
+        <div class="alert info" style="margin-bottom: 20px;">
+            <span class="material-icons-round" style="vertical-align: bottom;">info</span>
+            <strong>Modo Devolução:</strong> Os itens escaneados serão marcados como <strong>"Disponível"</strong>.
+        </div>
+
+        <form method="POST" id="form-devolucao" action="{{ url_for('movements.registrar_devolucao', kiosk=request.args.get('kiosk')) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            
+            <!-- Área de Escaneamento -->
+            <div class="row">
+                <div style="flex: 1; min-width: 300px; margin-right: 20px;">
+                    <label style="font-weight: 600; margin-bottom: 10px; display: block;">Adicionar Equipamentos para Devolução</label>
+                    
+                    <div id="reader" style="width: 100%; border-radius: 8px; overflow: hidden; display: none;"></div>
+                    
+                    <button type="button" class="btn btn-outline" onclick="startScanner()" id="btn-scan" style="width: 100%; margin-bottom: 10px;">
+                        <span class="material-icons-round">qr_code_scanner</span> Ativar Câmera
+                    </button>
+
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="manual_input" placeholder="Digitar ou Bipar USB..." autofocus style="flex: 1; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; text-transform: uppercase;" onkeyup="if(event.key === 'Enter') addManual()">
+                        <button type="button" class="btn btn-primary" onclick="addManual()">Add</button>
+                    </div>
+                </div>
+
+                <div style="flex: 1; min-width: 300px; background: var(--bg-body); padding: 15px; border-radius: 8px; max-height: 400px; overflow-y: auto;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <label style="font-weight: 600; margin: 0;">Itens para Devolução</label>
+                        <span class="badge bg-primary" id="count-badge">0</span>
+                    </div>
+                    
+                    <ul id="lista-itens" style="list-style: none; padding: 0; margin: 0;">
+                        <li style="color: var(--text-muted); text-align: center; padding: 20px;" id="empty-msg">Nenhum item adicionado</li>
+                    </ul>
+                </div>
+            </div>
+
+            <input type="hidden" name="lista_ids" id="lista_ids">
+
+            <div class="form-group" style="margin-top: 20px;">
+                <label>Observações (Opcional)</label>
+                <textarea name="observacoes" rows="2" placeholder="Alguma observação sobre a devolução? Ex: Item com defeito." style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()"></textarea>
+            </div>
+
+            <div class="actions" style="margin-top: 30px;">
+                <button type="submit" class="btn btn-primary" style="flex: 1;" onclick="return prepararEnvio()">Confirmar Devolução</button>
+                <a href="{% if request.args.get('kiosk') %}{{ url_for('movements.registrar_devolucao', kiosk=1) }}{% else %}{{ url_for('dashboard') }}{% endif %}" class="btn btn-outline" style="flex: 1;">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<script>
+    let scannedItems = new Set();
+    let html5QrCode;
+
+    // CORREÇÃO: Define o objeto 'Toast' que estava faltando.
+    const Toast = Swal.mixin({
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 3000,
+        timerProgressBar: true,
+        didOpen: (toast) => {
+            toast.addEventListener('mouseenter', Swal.stopTimer);
+            toast.addEventListener('mouseleave', Swal.resumeTimer);
+        }
+    });
+
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playBeep(type) {
+        if (audioContext.state === 'suspended') audioContext.resume();
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        if (type === 'success') {
+            oscillator.type = 'sine'; oscillator.frequency.value = 1000; gainNode.gain.value = 0.1;
+        } else {
+            oscillator.type = 'sawtooth'; oscillator.frequency.value = 150; gainNode.gain.value = 0.2;
+        }
+        oscillator.start();
+        setTimeout(() => oscillator.stop(), (type === 'success' ? 100 : 300));
+    }
+
+    function startScanner() {
+        document.getElementById('reader').style.display = 'block';
+        document.getElementById('btn-scan').style.display = 'none';
+        html5QrCode = new Html5Qrcode("reader");
+        html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 250 } },
+            (decodedText) => { addItem(extractIdFromUrl(decodedText)); },
+            (errorMessage) => {}
+        ).catch(err => console.log(err));
+    }
+
+    function addManual() {
+        const input = document.getElementById('manual_input');
+        let val = input.value.trim();
+        if(val) { 
+            if (/^\d+$/.test(val)) val = val.padStart(5, '0');
+            addItem(val.toUpperCase()); input.value = ''; input.focus(); 
+        }
+    }
+
+    function extractIdFromUrl(text) {
+        try {
+            let clean = text.trim().split('?')[0].replace(/\/$/, '');
+            const parts = clean.split('/');
+            let lastSegment = parts.pop() || parts.pop(); // Handle trailing slash
+            if (/^\d+$/.test(lastSegment)) lastSegment = lastSegment.padStart(5, '0');
+            return lastSegment.toUpperCase();
+        } catch (e) {
+            let fallback = text.trim();
+            if (/^\d+$/.test(fallback)) fallback = fallback.padStart(5, '0');
+            return fallback.toUpperCase();
+        }
+    }
+
+    async function addItem(id) {
+        id = id.toUpperCase();
+        if (scannedItems.has(id)) return;
+
+        try {
+            const response = await fetch(`/api/verificar_ativo/${id}`);
+            const data = await response.json();
+
+            if (!data.exists) {
+                playBeep('error');
+                Toast.fire({ icon: 'error', title: `ERRO: Ativo "${id}" não existe!` });
+                return;
+            }
+
+            if (data.status === 'Disponível') {
+                playBeep('error');
+                Swal.fire('Aviso', `O equipamento ${id} já consta como DISPONÍVEL no estoque.`, 'info');
+                return;
+            }
+
+            scannedItems.add(id);
+            playBeep('success');
+            
+            Toast.fire({ icon: 'success', title: `Adicionado: "${id}"` });
+            renderList();
+        } catch (error) {
+            console.error(error);
+            Toast.fire({ icon: 'error', title: "Erro de conexão" });
+        }
+    }
+
+    function removeItem(id) {
+        scannedItems.delete(id);
+        renderList();
+    }
+
+    function renderList() {
+        const list = document.getElementById('lista-itens');
+        const badge = document.getElementById('count-badge');
+        list.innerHTML = scannedItems.size === 0 ? '<li style="color: var(--text-muted); text-align: center; padding: 20px;" id="empty-msg">Nenhum item adicionado</li>' : '';
+        
+        scannedItems.forEach(id => {
+            const li = document.createElement('li');
+            li.style.cssText = 'padding: 10px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); color: var(--text-main);';
+            li.innerHTML = `<strong>${id}</strong><button type="button" onclick="removeItem('${id}')" style="background: none; border: none; color: var(--danger); cursor: pointer;"><span class="material-icons-round">delete</span></button>`;
+            list.appendChild(li);
+        });
+        badge.innerText = scannedItems.size;
+    }
+
+    function prepararEnvio() {
+        if (scannedItems.size === 0) { Swal.fire('Atenção', 'Adicione pelo menos um equipamento para devolver.', 'warning'); return false; } 
+        document.getElementById('lista_ids').value = Array.from(scannedItems).join(','); return true; 
+    }
+</script>
+{% endblock %}

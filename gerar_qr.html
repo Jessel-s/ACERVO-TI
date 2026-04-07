@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Impressão de Etiquetas - Acervo TI</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f4f4f9;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        .controls {
+            margin-bottom: 30px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            display: inline-block;
+        }
+        .btn {
+            padding: 10px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 0 5px;
+            transition: 0.2s;
+        }
+        .btn-print { background: #4361ee; color: white; }
+        .btn-print:hover { background: #3a53d0; }
+        .btn-close { background: #6c757d; color: white; }
+        .btn-close:hover { background: #5a6268; }
+        .btn-save { background: #198754; color: white; }
+        .btn-save:hover { background: #157347; }
+        
+        .labels-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+        }
+        .label-card {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        /* Mágica do CSS: Oculta botões e fundos na hora que a impressora puxar o papel */
+        @media print {
+            body { background: white; padding: 0; }
+            .no-print { display: none !important; }
+            .label-card { box-shadow: none; border: 1px dashed #ccc; page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <div class="controls no-print">
+        <button class="btn btn-print" onclick="window.print()">🖨️ Imprimir Etiquetas</button>
+        <button class="btn btn-save" onclick="saveAsPNG()">💾 Salvar como PNG</button>
+        <button class="btn btn-close" onclick="window.close()">❌ Fechar Aba</button>
+    </div>
+
+    <div class="labels-grid">
+        {% for qr in qr_codes %}
+        <div class="label-card">
+            <img src="{{ qr.image }}" alt="QR Code {{ qr.id }}">
+        </div>
+        {% endfor %}
+    </div>
+
+    <script>
+        function saveAsPNG() {
+            const images = document.querySelectorAll('.label-card img');
+            if (images.length === 0) return;
+
+            let loadedImages = [];
+            let loadedCount = 0;
+
+            // Carrega as imagens para a memória do JavaScript
+            images.forEach((imgEl, index) => {
+                let img = new Image();
+                img.src = imgEl.src;
+                img.onload = () => {
+                    loadedImages[index] = img;
+                    loadedCount++;
+                    if (loadedCount === images.length) {
+                        createAndDownloadCanvas();
+                    }
+                };
+            });
+
+            function createAndDownloadCanvas() {
+                // Estipula o tamanho da tela de acordo com a quantidade de etiquetas
+                let maxW = 0, maxH = 0;
+                loadedImages.forEach(img => {
+                    if (img.width > maxW) maxW = img.width;
+                    if (img.height > maxH) maxH = img.height;
+                });
+
+                const cols = Math.min(loadedImages.length, 3); // Máximo de 3 colunas
+                const rows = Math.ceil(loadedImages.length / cols);
+                const padding = 30;
+
+                const canvas = document.createElement('canvas');
+                canvas.width = (cols * maxW) + ((cols + 1) * padding);
+                canvas.height = (rows * maxH) + ((rows + 1) * padding);
+
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff'; // Fundo branco
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                loadedImages.forEach((img, i) => {
+                    const row = Math.floor(i / cols);
+                    const col = i % cols;
+                    const x = padding + col * (maxW + padding) + (maxW - img.width) / 2;
+                    const y = padding + row * (maxH + padding) + (maxH - img.height) / 2;
+                    ctx.drawImage(img, x, y);
+                });
+
+                const link = document.createElement('a');
+                link.download = 'etiquetas_acervo.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            }
+        }
+    </script>
+</body>
+</html>

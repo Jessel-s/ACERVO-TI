@@ -1,0 +1,304 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Agendamento de Equipamentos{% endblock %}
+
+{% block content %}
+    <div class="agendamento-container">
+        <form method="POST" id="formAgendamento" onsubmit="return validarEnvio()">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="itens_selecionados" id="inputItens" required>
+            
+            <!-- 1. BLOCO DE DATA E HORA (Compacto) -->
+            <div class="panel-card section-gap">
+                <div class="panel-title"><span class="material-icons-round" style="vertical-align: middle; margin-right: 8px;">event</span> 1. Escolha a Data e Horário</div>
+                <div class="flex-row">
+                    <div class="flex-col">
+                        <label class="compact-labels">Data de Uso</label>
+                        <input type="date" name="data_uso" id="inputDataUso" class="form-input-std" required style="font-weight: 700; cursor: pointer;" onchange="atualizarDisponibilidade()">
+                    </div>
+                    <div class="flex-col">
+                        <label class="compact-labels">Horário Retirada</label>
+                        <input type="time" name="horario_retirada" id="inputInicio" class="form-input-std" required style="font-weight: 700; cursor: pointer;" onchange="atualizarDisponibilidade()">
+                    </div>
+                    <div class="flex-col">
+                        <label class="compact-labels">Horário Devolução</label>
+                        <input type="time" name="horario_devolucao" id="inputFim" class="form-input-std" required style="font-weight: 700; cursor: pointer;" onchange="atualizarDisponibilidade()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. BLOCO DE EQUIPAMENTOS (Grade Grande) -->
+            <div class="panel-card section-gap">
+                <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; border-bottom: none; margin-bottom: 0;">
+                    <span><span class="material-icons-round" style="vertical-align: middle; margin-right: 8px;">important_devices</span> 2. Selecione os Ativos</span>
+                    <button type="button" class="btn-select-all" onclick="selecionarTodos()">Selecionar Tudo</button>
+                </div>
+
+                <!-- Filtro Rápido -->
+                <div style="margin-bottom: 10px;">
+                    <input type="text" id="filtroGrid" placeholder="🔍 Buscar tipo ou modelo..." 
+                           class="form-input-std" style="padding: 8px; font-size: 0.9rem; margin-top: 15px;" 
+                           onkeyup="filtrarGrid()">
+                </div>
+
+                <!-- Grid de Equipamentos -->
+                <div class="equip-grid" id="gridEquipamentos"></div>
+                
+                <!-- Paginação -->
+                <div id="paginacaoContainer" style="display:none; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-color);">
+                    <button type="button" id="btnAnt" class="btn-nav-small" onclick="mudarPagina(-1)">❮ Anterior</button>
+                    <span id="infoPagina" style="font-size: 0.9rem; font-weight: 600; color: var(--text-muted);">Página 1</span>
+                    <button type="button" id="btnProx" class="btn-nav-small" onclick="mudarPagina(1)">Próxima ❯</button>
+                </div>
+
+                <div class="grid-legend" style="font-weight:600;"><span class="dot" style="background: #28a745;"></span>LIVRE<span class="dot" style="background: #007bff; margin-left: 15px;"></span>SELECIONADO<span class="dot" style="background: #dc3545; margin-left: 15px;"></span>OCUPADO</div>
+
+                <div style="text-align: center; margin: 15px 0; font-weight: bold; color: var(--primary-color); font-size: 1.2rem;">ITENS SELECIONADOS: <span id="contadorSelecao">0</span></div>
+            </div>
+
+            <!-- 3. BLOCO DE CONFIRMAÇÃO (Formulário) -->
+            <div class="panel-card section-gap">
+                <div class="panel-title"><span class="material-icons-round" style="vertical-align: middle; margin-right: 8px;">person</span> 3. Confirmação</div>
+                
+                <div class="flex-row" style="margin-bottom: 20px;">
+                    <div class="flex-col">
+                        <label class="compact-labels">Responsável</label>
+                        <input type="text" name="solicitante" value="{{ username }}" class="form-input-std" required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    </div>
+                    <div class="flex-col">
+                        <label class="compact-labels">Finalidade / Setor</label>
+                        <input type="text" name="finalidade" placeholder="Ex: Reunião, Projeto, Aula..." class="form-input-std" required style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    </div>
+                </div>
+                <button type="submit" class="btn-confirm-final" id="btnSubmit" disabled>CONFIRMAR AGENDAMENTO</button>
+            </div>
+        </form>
+        
+        <!-- 4. BLOCO DE HISTÓRICO (Meus Agendamentos) -->
+        <div class="panel-card">
+            <div class="panel-title"><span class="material-icons-round" style="vertical-align: middle; margin-right: 8px;">history</span> Meus Agendamentos Futuros</div>
+            {% if not agendamentos %}
+                <p style="color: #999; font-size: 0.9rem; text-align: center; padding: 20px;">Nenhum agendamento futuro encontrado.</p>
+            {% else %}
+                {% for agenda in agendamentos %}
+                <div class="agenda-item">
+                    <div style="flex: 1;">
+                        <div class="agenda-date">
+                            {{ agenda.data_uso | replace('-', '/') }} 
+                            <span style="font-size: 0.85rem; color: var(--primary-color); margin-left: 8px;">{{ agenda.horario_retirada or '?' }} - {{ agenda.horario_devolucao or '?' }}</span>
+                        </div>
+                        <div style="font-size: 0.85rem; color: #555; margin-top: 5px;">
+                            <strong>Resp:</strong> {{ agenda.solicitante }}<br>
+                            <strong>Itens:</strong> <span style="color: var(--text-main);">{{ agenda.itens_detalhados }}</span><br>
+                            <span style="font-size: 0.8rem; color: #888; font-style: italic;">{{ agenda.finalidade }}</span>
+                        </div>
+                    </div>
+                    {% if agenda.status == 'Agendado' %}
+                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 5px;">
+                            {% if session.perm_config or agenda.solicitante == session.username %}
+                            <a href="{{ url_for('movements.registrar_sessao', agendamento_id=agenda.id) }}" class="btn-checkout">
+                                <span class="material-icons-round" style="font-size: 14px;">rocket_launch</span> Realizar Saída
+                            </a>
+                            <a href="{{ url_for('cancelar_agendamento', id=agenda.id) }}" class="btn-cancel" onclick="return confirm('Tem certeza que deseja cancelar?');">Cancelar</a>
+                            {% else %}
+                            <span style="color: var(--text-muted); font-size: 0.8rem; font-style: italic;">Acesso Restrito</span>
+                            {% endif %}
+                        </div>
+                    {% else %}
+                    <span style="font-size:0.8rem; color: green; font-weight:bold;">Realizado</span>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        // --- LÓGICA DE SELEÇÃO DE EQUIPAMENTOS ---
+        let selecionados = new Set();
+
+        function atualizarDisponibilidade() {
+            carregarItens();
+        }
+        
+        // Variáveis Globais para Paginação
+        let todosItens = [];
+        let itensFiltrados = [];
+        let paginaAtual = 1;
+        const itensPorPagina = 42; // Aumentado para 42 porque a tela agora é larga
+        
+        async function carregarItens() {
+            const dateString = document.getElementById('inputDataUso').value;
+            if (!dateString) return;
+            
+            const grid = document.getElementById('gridEquipamentos');
+            grid.innerHTML = '<p style="text-align:center; color:#666; grid-column: 1/-1;">Carregando disponibilidade...</p>';
+            
+            const hInicio = document.getElementById('inputInicio').value;
+            const hFim = document.getElementById('inputFim').value;
+            
+            selecionados.clear();
+            atualizarContador();
+
+            try {
+                const url = `{{ url_for('api_disponibilidade') }}?data=${dateString}&hora_inicio=${hInicio}&hora_fim=${hFim}`;
+                const response = await fetch(url);
+                
+                if (!response.ok) throw new Error('Erro na rede');
+                
+                const dados = await response.json();
+                grid.innerHTML = '';
+
+                todosItens = dados.items || [];
+                filtrarGrid();
+
+            } catch (error) {
+                console.error("Erro ao carregar:", error);
+                grid.innerHTML = '<p style="color:red; grid-column: 1/-1; text-align:center;">Erro ao carregar disponibilidade. Verifique a conexão.</p>';
+            }
+        }
+
+        function filtrarGrid() {
+            const termo = document.getElementById('filtroGrid').value.toLowerCase();
+            
+            itensFiltrados = todosItens.filter(item => {
+                const texto = (item.carrinho + ' ' + item.tipo + ' ' + item.modelo).toLowerCase();
+                return texto.includes(termo);
+            });
+
+            paginaAtual = 1;
+            renderizarGrid();
+        }
+        
+        function mudarPagina(delta) {
+            const totalPaginas = Math.ceil(itensFiltrados.length / itensPorPagina);
+            const novaPagina = paginaAtual + delta;
+            
+            if (novaPagina >= 1 && novaPagina <= totalPaginas) {
+                paginaAtual = novaPagina;
+                renderizarGrid();
+            }
+        }
+
+        function renderizarGrid() {
+            const grid = document.getElementById('gridEquipamentos');
+            grid.innerHTML = '';
+            
+            if (itensFiltrados.length === 0) {
+                    grid.innerHTML = '<p style="grid-column: 1/-1; text-align:center;">Nenhum equipamento encontrado para os filtros.</p>';
+                    document.getElementById('paginacaoContainer').style.display = 'none';
+                    return;
+            }
+            
+            const inicio = (paginaAtual - 1) * itensPorPagina;
+            const fim = inicio + itensPorPagina;
+            const itensPagina = itensFiltrados.slice(inicio, fim);
+            
+            itensPagina.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = `equip-item ${item.status_visual}`;
+                    div.dataset.id = item.id;
+                    if (selecionados.has(item.id)) {
+                        div.classList.add('selecionado');
+                    }
+                    
+                    div.style.display = 'flex';
+                    div.style.flexDirection = 'column';
+                    div.style.alignItems = 'center';
+                    div.style.justifyContent = 'center';
+                    div.style.textAlign = 'center';
+
+                    div.innerHTML = `
+                        <strong style="font-size: 1.1rem; margin-bottom: 4px;">${item.id}</strong>
+                        <span style="font-size: 0.85rem; opacity: 0.8;">${item.tipo}</span>
+                    `;
+
+                    if (item.status_visual === 'livre') {
+                        div.onclick = function() { toggleItem(this, item.id); };
+                    } else if (item.status_visual === 'reservado') {
+                        div.title = "Item já reservado ou em uso neste horário";
+                    } else if (item.status_visual === 'manutencao') {
+                        div.title = "Item em manutenção";
+                    }
+
+                    grid.appendChild(div);
+                });
+            
+            const totalPaginas = Math.ceil(itensFiltrados.length / itensPorPagina);
+            if (totalPaginas > 1) {
+                document.getElementById('paginacaoContainer').style.display = 'flex';
+                document.getElementById('infoPagina').innerText = `Página ${paginaAtual} de ${totalPaginas}`;
+                document.getElementById('btnAnt').disabled = paginaAtual === 1;
+                document.getElementById('btnProx').disabled = paginaAtual === totalPaginas;
+            } else {
+                document.getElementById('paginacaoContainer').style.display = 'none';
+            }
+        }
+
+        function toggleItem(el, id) {
+            if (selecionados.has(id)) {
+                selecionados.delete(id);
+                el.classList.remove('selecionado');
+            } else {
+                selecionados.add(id);
+                el.classList.add('selecionado');
+            }
+            atualizarContador();
+        }
+
+        function selecionarTodos() {
+            let mudou = false;
+            
+            itensFiltrados.forEach(item => {
+                if (item.status_visual === 'livre') {
+                    if (!selecionados.has(item.id)) {
+                        selecionados.add(item.id);
+                        mudou = true;
+                    }
+                }
+            });
+            
+            if(!mudou) Swal.fire('Informação', 'Todos os itens disponíveis já estão selecionados.', 'info');
+            atualizarContador();
+            renderizarGrid();
+        }
+
+        function atualizarContador() {
+            const count = selecionados.size;
+            document.getElementById('contadorSelecao').innerText = count;
+            document.getElementById('inputItens').value = Array.from(selecionados).join(',');
+            
+            const btn = document.getElementById('btnSubmit');
+            btn.disabled = count === 0;
+            btn.innerText = count > 0 ? `CONFIRMAR (${count} ITENS)` : 'SELECIONE OS ATIVOS ACIMA';
+        }
+
+        function validarEnvio() {
+            const itens = document.getElementById('inputItens').value;
+            if (!itens || itens.trim() === '') {
+                Swal.fire('Atenção', 'Por favor, selecione pelo menos um equipamento no mapa antes de confirmar.', 'warning');
+                return false;
+            }
+            return true;
+        }
+
+        // Inicializa
+        (function() {
+            const today = new Date();
+            const y = today.getFullYear();
+            const m = String(today.getMonth() + 1).padStart(2, '0');
+            const d = String(today.getDate()).padStart(2, '0');
+            const dateString = `${y}-${m}-${d}`;
+            
+            const dataInput = document.getElementById('inputDataUso');
+            dataInput.value = dateString;
+            dataInput.min = dateString;
+            
+            document.getElementById('inputInicio').value = "07:00";
+            document.getElementById('inputFim').value = "12:00";
+            
+            carregarItens();
+        })();
+
+    </script>
+{% endblock %}

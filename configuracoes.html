@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Configurações do Sistema{% endblock %}
+
+{% block content %}
+<div class="config-grid">
+    <!-- Seção de Usuários -->
+    <div class="config-section">
+        <h3>Gerenciamento de Usuários</h3>
+        <div style="margin-bottom: 15px; text-align: right;">
+            <a href="{{ url_for('settings.add_user') }}" class="btn btn-primary">
+                <span class="material-icons-round">add</span> Novo Usuário
+            </a>
+        </div>
+        <div style="overflow-x: auto;">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th>Usuário</th>
+                        <th class="perm-header" title="Movimentação">Mov.</th>
+                        <th class="perm-header" title="Cadastro">Cad.</th>
+                        <th class="perm-header" title="Configurações">Conf.</th>
+                        <th class="perm-header" title="Modo Totem (Kiosk)">Kiosk</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                    <tr>
+                        <td><strong>{{ user.username }}</strong></td>
+                        <td class="perm-cell">
+                            <span class="material-icons-round perm-icon {{ 'active' if user.perm_movimentacao else 'inactive' }}">swap_horiz</span>
+                        </td>
+                        <td class="perm-cell">
+                            <span class="material-icons-round perm-icon {{ 'active' if user.perm_cadastro else 'inactive' }}">edit</span>
+                        </td>
+                        <td class="perm-cell">
+                            <span class="material-icons-round perm-icon {{ 'active' if user.perm_config else 'inactive' }}">settings</span>
+                        </td>
+                        <td class="perm-cell">
+                            <span class="material-icons-round perm-icon {{ 'active' if user.perm_kiosk else 'inactive' }}" style="color: var(--warning);">tablet_mac</span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('settings.edit_user', user_id=user.id) }}" class="btn btn-sm btn-secondary">Editar</a>
+                            {% if user.id != 1 %}
+                            <form action="{{ url_for('settings.remove_user', user_id=user.id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Tem certeza que deseja remover este usuário?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-danger">Remover</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Seção de Licença e Sistema -->
+    <div class="config-section">
+        <h3>Licença e Sistema</h3>
+        
+        {% if status == 'VALID' %}
+            <div class="license-status license-valid">
+                <span class="material-icons-round">verified</span>
+                Licença Ativa. Sistema totalmente funcional.
+            </div>
+        {% elif status == 'TRIAL' %}
+            <div class="license-status license-trial">
+                <span class="material-icons-round">hourglass_top</span>
+                Modo de Avaliação. Restam {{ days }} dias.
+            </div>
+        {% else %}
+            <div class="license-status license-expired">
+                <span class="material-icons-round">error</span>
+                Licença Expirada ou Inválida.
+            </div>
+        {% endif %}
+
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label>Ativar Chave de Licença</label>
+                <input type="text" name="license_key" placeholder="Cole sua chave de licença aqui" class="form-input-std">
+            </div>
+            <button type="submit" class="btn btn-primary">Ativar</button>
+        </form>
+
+        <hr style="margin: 25px 0;">
+
+        <h4>Manutenção do Sistema</h4>
+        <div class="form-group">
+            <label>ID da Máquina (para suporte)</label>
+            <input type="text" value="{{ machine_id }}" readonly class="form-input-std" style="background-color: var(--secondary-bg); cursor: copy;" onclick="this.select(); document.execCommand('copy'); alert('ID copiado!');">
+        </div>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{{ url_for('settings.backup_db') }}" class="btn btn-secondary">
+                <span class="material-icons-round">cloud_download</span> Backup do Banco de Dados
+            </a>
+            <form action="{{ url_for('settings.cleanup_history') }}" method="POST" onsubmit="return confirm('Isso removerá permanentemente registros de histórico com mais de 30 dias. Continuar?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-warning">
+                    <span class="material-icons-round">cleaning_services</span> Limpar Histórico Antigo
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- NOVO: Seção de Monitoramento e Logs -->
+<div style="margin-top: 30px; background: var(--bg-card); padding: 25px; border-radius: 10px; border: 1px solid var(--border-color); box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+    <h2 style="color: var(--primary); display: flex; align-items: center; gap: 10px; margin-top: 0; border-bottom: 2px solid var(--border-color); padding-bottom: 12px;">
+        <span class="material-icons-round">terminal</span> Monitoramento do Servidor
+    </h2>
+    
+    <p style="margin-top: 20px;">Compartilhe o endereço abaixo para que outras pessoas acessem o sistema pela rede da empresa:</p>
+    
+    <div style="background: #1e1e2d; padding: 15px 20px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+        <span style="color: #4ade80; font-size: 1.2rem; font-weight: bold; font-family: monospace; letter-spacing: 1px;">{{ url_acesso }}</span>
+        <button type="button" onclick="navigator.clipboard.writeText('{{ url_acesso }}'); Swal.fire('Copiado!', 'Link copiado para a área de transferência', 'success');" style="background: var(--primary); color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 5px; font-weight: bold;">
+            <span class="material-icons-round" style="font-size: 18px;">content_copy</span> Copiar Link
+        </button>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <p style="margin: 0;"><strong>Últimos Logs do Sistema (Erros e Inicialização):</strong></p>
+        <form action="{{ url_for('settings.clear_logs') }}" method="POST" style="margin: 0;" onsubmit="return confirm('Tem certeza que deseja limpar todo o histórico de logs do terminal?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-danger" style="display: flex; align-items: center; gap: 5px;">
+                <span class="material-icons-round" style="font-size: 16px;">delete_sweep</span> Limpar Logs
+            </button>
+        </form>
+    </div>
+    <!-- Caixa de texto com aparência de Terminal Hacker -->
+    <textarea readonly style="width: 100%; height: 300px; background: #0c0c0c; color: #00ff00; font-family: 'Courier New', Courier, monospace; font-size: 0.9rem; padding: 15px; border-radius: 5px; border: 2px solid #333; resize: vertical; box-shadow: inset 0 0 10px rgba(0,0,0,0.8); line-height: 1.4;">{{ log_content }}</textarea>
+</div>
+
+<!-- Script de Notificação (padrão) -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 4000,
+            timerProgressBar: true,
+            didOpen: (toast) => {
+                toast.addEventListener('mouseenter', Swal.stopTimer)
+                toast.addEventListener('mouseleave', Swal.resumeTimer)
+            }
+        });
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    Toast.fire({
+                        icon: '{{ category if category != "message" else "info" }}',
+                        title: '{{ message }}'
+                    });
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,4 @@
+2026-04-07 14:33:21,083 - INFO - --- INICIALIZANDO O SISTEMA --- [em c:\DESENVOLVIMENTO\gestao_ativos_web\app.py:45]
+2026-04-07 14:33:21,121 - INFO - MIGRAÇÃO: Adicionada coluna 'perm_kiosk' à tabela 'usuarios'. [em c:\DESENVOLVIMENTO\gestao_ativos_web\app.py:200]
+2026-04-07 14:33:21,123 - INFO - MIGRAÇÃO: Adicionada coluna 'tipo' à tabela 'notebooks'. [em c:\DESENVOLVIMENTO\gestao_ativos_web\app.py:200]
+2026-04-07 14:33:21,319 - INFO - Usuário padrão 'admin' criado com sucesso. [em c:\DESENVOLVIMENTO\gestao_ativos_web\app.py:248]

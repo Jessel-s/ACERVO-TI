@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Histórico Geral{% endblock %}
+
+{% block content %}
+<div class="table-toolbar" style="padding: 1.25rem;">
+    
+    <!-- Painel de Filtros Profissional -->
+    <div class="filter-body">
+            <!-- 0. Filtro Data (Período) -->
+            <div class="input-with-icon" style="min-width: 160px;">
+                <span class="material-icons-round">calendar_today</span>
+                <input type="date" id="filtroDataInicio" title="Data Inicial">
+            </div>
+            
+            <div class="input-with-icon" style="min-width: 160px;">
+                <span class="material-icons-round">event</span>
+                <input type="date" id="filtroDataFim" title="Data Final">
+            </div>
+
+            <!-- 1. Filtro Equipamento -->
+            <div class="input-with-icon">
+                <span class="material-icons-round">fingerprint</span>
+                <input type="text" id="filtroEquipamento" placeholder="ID Equipamento">
+            </div>
+            
+            <!-- 2. Filtro Responsável -->
+            <div class="input-with-icon">
+                <span class="material-icons-round">person</span>
+                <input type="text" id="filtroResponsavel" placeholder="Responsável">
+            </div>
+
+            <!-- 3. Filtro Ação (Dropdown) -->
+            <div class="input-with-icon">
+                <span class="material-icons-round">history_edu</span>
+                <select id="filtroAcao">
+                    <option value="">Ação: Todas</option>
+                    <option value="Saída/Empréstimo">Saída/Empréstimo</option>
+                    <option value="Devolução">Devolução</option>
+                    <option value="Cadastro">Cadastro</option>
+                    <option value="Edição">Edição</option>
+                    <option value="Manutenção">Manutenção</option>
+                </select>
+            </div>
+            
+            <div style="display: flex; gap: 8px;">
+                <button type="button" id="btnFiltrar" class="btn btn-primary">
+                    <span class="material-icons-round">search</span>
+                    Filtrar
+                </button>
+                <button type="button" id="btnLimpar" class="btn btn-outline">
+                    <span class="material-icons-round">filter_alt_off</span>
+                    Limpar
+                </button>
+            </div>
+    </div>
+
+    <!-- Botão Exportar (Novo) -->
+    <div class="dropdown" style="position: relative; display: inline-block; margin-left: auto;">
+        <button type="button" class="btn btn-success" onclick="toggleExportMenu()">
+            <span class="material-icons-round">file_download</span> Exportar
+        </button>
+        <div id="exportMenu" class="dropdown-content" style="display: none; position: absolute; right: 0; background-color: var(--bg-card); min-width: 160px; box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2); z-index: 100; border-radius: 4px; border: 1px solid var(--border-color);">
+            <a href="#" id="exportExcel" style="color: var(--text-main); padding: 12px 16px; text-decoration: none; display: block;">Excel</a>
+            <a href="#" id="exportPdf" style="color: var(--text-main); padding: 12px 16px; text-decoration: none; display: block;">PDF</a>
+        </div>
+    </div>
+</div>
+
+<div class="table-container">
+    <table class="table" id="tabelaHistorico" style="width:100%; min-width: 800px;">
+        <thead>
+            <tr>
+                <th>Data</th>
+                <th>Equipamento (ID)</th>
+                <th>Ação</th>
+                <th>Responsável</th>
+                <th>Observações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for registro in history %}
+            <tr>
+                <!-- Ordenação correta da data -->
+                <td data-sort="{{ registro['data'] }}">{{ registro['data_formatada'] }}</td>
+                <td style="font-weight: bold;">{{ registro['id_etiqueta'] }}</td>
+                <td>
+                    {% if registro['acao'] == 'Saída/Empréstimo' %}
+                        <span class="status-badge status-em-uso">Saída</span>
+                    {% elif registro['acao'] == 'Devolução' %}
+                        <span class="status-badge status-disponivel">Devolução</span>
+                    {% elif 'Manutenção' in registro['acao'] %}
+                        <span class="status-badge status-manutencao">{{ registro['acao'] }}</span>
+                    {% else %}
+                        <span class="status-badge" style="background-color: var(--bg-body); border: 1px solid var(--border-color);">{{ registro['acao'] }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ registro['usuario'] }}</td>
+                <td style="font-size: 0.9em; color: var(--text-muted);">{{ registro['obs'] }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+    function toggleExportMenu() {
+        var menu = document.getElementById("exportMenu");
+        menu.style.display = (menu.style.display === "block") ? "none" : "block";
+    }
+
+    window.onclick = function(event) {
+        if (!event.target.closest('.dropdown')) {
+            document.getElementById("exportMenu").style.display = "none";
+        }
+    }
+
+    $(document).ready(function() {
+        // Configuração de Filtro de Data Customizado para o DataTables
+        $.fn.dataTable.ext.search.push(
+            function(settings, data, dataIndex) {
+                var min = $('#filtroDataInicio').val();
+                var max = $('#filtroDataFim').val();
+                
+                // A data está na coluna 0 (formato DD/MM/YYYY HH:MM)
+                var dataString = data[0]; 
+                if (!dataString) return true;
+
+                // Extrai dia, mês e ano da string para criar objeto Date
+                var parts = dataString.split(' ')[0].split('/');
+                var dataRow = new Date(parts[2], parts[1] - 1, parts[0]); // Ano, Mês (0-idx), Dia
+                dataRow.setHours(0, 0, 0, 0); // Zera hora para comparar apenas o dia
+
+                // Cria datas de comparação (tratando timezone local)
+                var minDate = null;
+                if (min) {
+                    var minParts = min.split('-');
+                    minDate = new Date(minParts[0], minParts[1] - 1, minParts[2]);
+                }
+
+                var maxDate = null;
+                if (max) {
+                    var maxParts = max.split('-');
+                    maxDate = new Date(maxParts[0], maxParts[1] - 1, maxParts[2]);
+                }
+
+                // Lógica de comparação do intervalo
+                if (
+                    (!minDate && !maxDate) ||
+                    (!minDate && dataRow <= maxDate) ||
+                    (minDate <= dataRow && !maxDate) ||
+                    (minDate <= dataRow && dataRow <= maxDate)
+                ) {
+                    return true;
+                }
+                return false;
+            }
+        );
+
+        var table = $('#tabelaHistorico').DataTable({
+            "language": { "url": "//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json" },
+            "order": [[ 0, "desc" ]], // Ordena pela data (coluna 0) decrescente
+            "pageLength": 25,
+            "dom": 'rtip', // Remove a busca padrão
+            "fixedHeader": false // DESATIVADO: Causava sobreposição
+        });
+
+        // Inicializa botões de exportação (invisíveis, acionados via menu)
+        new $.fn.dataTable.Buttons(table, {
+            buttons: [
+                { extend: 'excelHtml5', className: 'd-none', title: 'Historico_Geral_Filtrado' },
+                { extend: 'pdfHtml5', className: 'd-none', orientation: 'landscape', title: 'Historico_Geral_Filtrado' }
+            ]
+        });
+        table.buttons().container().appendTo($('#tabelaHistorico_wrapper'));
+        $('#exportExcel').on('click', function(e) { e.preventDefault(); table.button(0).trigger(); });
+        $('#exportPdf').on('click', function(e) { e.preventDefault(); table.button(1).trigger(); });
+
+        // Lógica dos Filtros
+        $('#btnFiltrar').on('click', function() {
+            // Aplica os filtros de texto e redesenha a tabela (que aciona o filtro de data acima)
+            table.column(1).search($('#filtroEquipamento').val());
+            table.column(2).search($('#filtroAcao').val());
+            table.column(3).search($('#filtroResponsavel').val());
+            table.draw();
+        });
+
+        $('#btnLimpar').on('click', function() {
+            $('.filter-panel input, .filter-panel select').val('');
+            table.search('').columns().search('').draw();
+        });
+    });
+</script>
+<!-- O estilo agora vem de static/style.css -->
+{% endblock %}

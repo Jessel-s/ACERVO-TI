@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Ativação do Sistema{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: center; align-items: center; min-height: 60vh;">
+    <div class="card" style="max-width: 500px; width: 100%; text-align: center; padding: 40px; border-top: 5px solid #dc3545;">
+        
+        <div style="margin-bottom: 20px;">
+            <span class="material-icons-round" style="font-size: 64px; color: #dc3545;">gpp_bad</span>
+        </div>
+
+        <h2 style="margin-top: 0; color: var(--text-main);">Período de Avaliação Expirado</h2>
+        <p style="color: var(--text-muted); margin-bottom: 30px;">
+            O período de testes deste sistema acabou. Para continuar utilizando e acessar seus dados, por favor, insira uma chave de licença válida.
+        </p>
+
+        <div style="background-color: var(--secondary-bg); padding: 15px; border-radius: 8px; margin-bottom: 25px; text-align: left;">
+            <label style="font-size: 0.8rem; font-weight: bold; color: var(--text-muted); display: block; margin-bottom: 5px;">SEU ID DE MÁQUINA (Envie para o suporte):</label>
+            <div style="display: flex; gap: 10px;">
+                <input type="text" value="{{ machine_id }}" readonly class="form-input-std" id="machineIdInput" style="font-family: monospace; font-size: 1.1rem; text-align: center; letter-spacing: 1px;">
+                <button type="button" class="btn btn-outline" onclick="copiarID()" title="Copiar ID">
+                    <span class="material-icons-round">content_copy</span>
+                </button>
+            </div>
+        </div>
+
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            
+            <div class="form-group" style="text-align: left;">
+                <label>Chave de Licença</label>
+                <input type="text" name="license_key" placeholder="Cole a chave aqui..." required class="form-input-std" style="text-align: center;">
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 1.1rem;">
+                <span class="material-icons-round">vpn_key</span> ATIVAR SISTEMA
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+    async function copiarID() {
+        const input = document.getElementById("machineIdInput");
+        try {
+            await navigator.clipboard.writeText(input.value);
+        } catch (err) {
+            console.error('Falha ao copiar: ', err);
+        }
+        
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: 'ID Copiado!',
+            showConfirmButton: false,
+            timer: 2000
+        });
+    }
+
+    // Notificações Padronizadas
+    document.addEventListener('DOMContentLoaded', function() {
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 4000,
+            timerProgressBar: true
+        });
+
+        const flashMessages = {{ get_flashed_messages(with_categories=true) | tojson }};
+        if (flashMessages) {
+            flashMessages.forEach(([category, message]) => {
+                Toast.fire({ icon: category === 'message' ? 'info' : category, title: message });
+            });
+        }
+    });
+</script>
+{% endblock %}

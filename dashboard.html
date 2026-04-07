@@ -1,0 +1,308 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Visão Geral{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <div class="card card-colored c-blue">
+        <div class="card-icon"><span class="material-icons-round">dns</span></div>
+        <div class="card-content">
+            <h3>Total de Ativos</h3>
+            <div class="card-value">{{ total }}</div>
+        </div>
+    </div>
+    
+    <div class="card card-colored c-green">
+        <div class="card-icon"><span class="material-icons-round">check_circle</span></div>
+        <div class="card-content">
+            <h3>Disponíveis</h3>
+            <div class="card-value">{{ disponiveis }}</div>
+        </div>
+    </div>
+    
+    <div class="card card-colored c-red">
+        <div class="card-icon"><span class="material-icons-round">assignment_ind</span></div>
+        <div class="card-content">
+            <h3>Em Uso</h3>
+            <div class="card-value">{{ em_uso }}</div>
+        </div>
+    </div>
+
+    <div class="card card-colored c-orange">
+        <div class="card-icon"><span class="material-icons-round">build</span></div>
+        <div class="card-content">
+            <h3>Em Manutenção</h3>
+            <div class="card-value">{{ manutencao }}</div>
+        </div>
+    </div>
+</div>
+
+<h3 style="margin-top: 30px; margin-bottom: 15px;">Detalhes por Tipo</h3>
+<div class="dashboard-grid" style="grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));">
+    {% for item in por_tipo %}
+    <div class="card" style="display: flex; align-items: center; gap: 15px;">
+        <div style="background: var(--primary-light); color: var(--primary); padding: 10px; border-radius: 50%; display: flex;">
+            {% if item['tipo'] == 'Notebook' %}
+                <span class="material-icons-round">laptop</span>
+            {% elif item['tipo'] == 'Projetor' %}
+                <span class="material-icons-round">videocam</span>
+            {% elif item['tipo'] == 'Tablet' %}
+                <span class="material-icons-round">tablet_mac</span>
+            {% else %}
+                <span class="material-icons-round">devices</span>
+            {% endif %}
+        </div>
+        <div>
+            <div style="font-size: 14px; color: var(--text-muted);">{{ item['tipo'] }}</div>
+            <div style="font-size: 20px; font-weight: 700;">{{ item['qtd'] }}</div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- ÁREA DE INTELIGÊNCIA E MONITORAMENTO -->
+<div class="row" style="display: flex; gap: 20px; flex-wrap: wrap; margin-top: 30px;">
+    
+    <!-- 1. Gráfico de Movimentação -->
+    <div class="card" style="flex: 1; min-width: 300px; width: 100%;">
+        <div class="card-header">Movimentação (Últimos 7 Dias)</div>
+        <div style="position: relative; height: 300px;">
+            <canvas id="chartMovimentacao"></canvas>
+        </div>
+    </div>
+
+    <!-- 2. Lista de Empréstimos Ativos -->
+    <div class="card" style="flex: 1; min-width: 300px; width: 100%;">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1rem;">
+            <span>Em Uso Agora</span>
+            <span class="badge bg-primary">{{ em_uso_agora|length }}</span>
+        </div>
+        
+        <div style="max-height: 300px; overflow: auto;">
+            {% if em_uso_agora %}
+            <table style="width: 100%; min-width: 500px; font-size: 14px; border-collapse: collapse;">
+                <thead>
+                    <tr>
+                        <th style="padding: 8px; text-align: center; border-bottom: 2px solid var(--border-color); white-space: nowrap;">Ativo</th>
+                        <th style="padding: 8px; text-align: center; border-bottom: 2px solid var(--border-color); white-space: nowrap;">Local / Destino</th>
+                        <th style="padding: 8px; text-align: center; border-bottom: 2px solid var(--border-color); white-space: nowrap;">Saída</th>
+                        <th style="padding: 8px; text-align: center; border-bottom: 2px solid var(--border-color); white-space: nowrap;">Tempo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in em_uso_agora %}
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                        <td style="padding: 10px 4px; text-align: center; white-space: nowrap;"><strong>{{ item['id'] }}</strong></td>
+                        <td style="padding: 10px 4px; text-align: center; white-space: nowrap;">{{ item['localizacao'] }}</td>
+                        <td style="padding: 10px 4px; color: var(--text-muted); text-align: center; white-space: nowrap;">
+                            {% if item['data_saida'] %}
+                                {{ item['data_saida'][11:16] }} <!-- Hora HH:MM -->
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td style="padding: 10px 4px; text-align: center; white-space: nowrap;">
+                            {% if item['alerta_atraso'] %}
+                                <span class="status-badge status-inativo" title="Possível atraso na devolução">{{ item['tempo_decorrido'] }}</span>
+                            {% else %}
+                                <span class="status-badge status-disponivel">{{ item['tempo_decorrido'] }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div style="padding: 20px; text-align: center; color: var(--text-muted);">
+                Nenhum equipamento em uso no momento.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- 3. Agendamentos para Hoje -->
+<div class="card" style="flex: 1; min-width: 300px; width: 100%; margin-top: 20px;">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1rem;">
+        <span>Agendamentos para Hoje</span>
+        <span class="badge bg-primary">{{ agendamentos_hoje|length }}</span>
+    </div>
+    {% if agendamentos_hoje %}
+    <div style="max-height: 300px; overflow: auto;">
+        <table style="width: 100%; min-width: 600px; font-size: 14px; border-collapse: collapse;">
+            <thead>
+                <tr>
+                    <th style="padding: 8px; text-align: left; border-bottom: 2px solid var(--border-color);">Solicitante</th>
+                    <th style="padding: 8px; text-align: left; border-bottom: 2px solid var(--border-color);">Horário</th>
+                    <th style="padding: 8px; text-align: left; border-bottom: 2px solid var(--border-color);">Itens</th>
+                    <th style="padding: 8px; text-align: center; border-bottom: 2px solid var(--border-color);">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ag in agendamentos_hoje %}
+                <tr style="border-bottom: 1px solid var(--border-color);">
+                    <td style="padding: 10px 4px;">{{ ag.solicitante }}</td>
+                    <td style="padding: 10px 4px;">{{ ag.horario_retirada }} - {{ ag.horario_devolucao }}</td>
+                    <td style="padding: 10px 4px;">{{ ag.itens_reservados }}</td>
+                    <td style="padding: 10px 4px; text-align: center;">
+                        <div class="agenda-action">
+                            {% if session.perm_config or ag.solicitante == session.username %}
+                            <a href="{{ url_for('movements.registrar_sessao', agendamento_id=ag.id) }}" class="btn btn-sm btn-primary" title="Mover para tela de Saída">
+                                <span class="material-icons-round" style="font-size: 1rem;">launch</span>
+                            </a>
+                            <a href="{{ url_for('cancelar_agendamento', id=ag.id) }}" class="btn btn-sm btn-danger" title="Cancelar Agendamento" onclick="return confirm('Tem certeza que deseja cancelar este agendamento?')">
+                                <span class="material-icons-round" style="font-size: 1rem;">cancel</span>
+                            </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div style="padding: 20px; text-align: center; color: var(--text-muted);">
+        Nenhum agendamento para hoje.
+    </div>
+    {% endif %}
+</div>
+
+<!-- GRÁFICO DE DEMANDA FUTURA -->
+<div class="row" style="margin-top: 20px;">
+    <div class="card" style="width: 100%;">
+        <div class="card-header">Cronograma de Reservas (Visualização de Itens)</div>
+        
+        {% if not previsao_agenda %}
+            <div style="padding: 40px; text-align: center; color: var(--text-muted);">
+                <span class="material-icons-round" style="font-size: 48px; display: block; margin-bottom: 10px; opacity: 0.5;">event_busy</span>
+                Nenhum agendamento futuro encontrado.
+            </div>
+        {% else %}
+            <div class="agenda-visual-container" style="padding: 15px;">
+                {% for dia in previsao_agenda %}
+                <div style="display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 15px;">
+                    <!-- Data -->
+                    <div style="min-width: 60px; text-align: center;">
+                        <div style="font-size: 1.2rem; font-weight: 800; color: var(--primary-color);">{{ dia.data }}</div>
+                        <div style="font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">{{ dia.dia_sem }}</div>
+                    </div>
+                    
+                    <!-- Itens (Quadrados) -->
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                        {% for item in dia.itens %}
+                        <div class="item-square" title="Resp: {{ item.prof }} - Retirada: {{ item.hora }}">
+                            <span class="sq-hora">{{ item.hora }}</span>
+                            <span class="sq-id">{{ item.id }}</span>
+                            <span class="sq-prof">{{ item.prof }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Atalho Rápido para ações comuns -->
+<div style="margin-top: 30px;">
+    <h3>Ações Rápidas</h3>
+    <div class="dashboard-actions">
+        <a href="{{ url_for('movements.registrar_sessao') }}" class="btn btn-primary">
+            <span class="material-icons-round">add</span> Registrar Saída / Uso
+        </a>
+        <a href="{{ url_for('movements.registrar_devolucao') }}" class="btn btn-success">
+            <span class="material-icons-round">assignment_return</span> Registrar Devolução
+        </a>
+        <a href="{{ url_for('inventory.cadastro') }}" class="btn btn-secondary" style="background-color: var(--secondary); color: white;">
+            <span class="material-icons-round">add_circle_outline</span> Cadastrar Ativo
+        </a>
+        <a href="{{ url_for('atalhos_acesso') }}" class="btn btn-warning" target="_blank">
+            <span class="material-icons-round">print</span> Imprimir QRs de Acesso
+        </a>
+    </div>
+</div>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Prepara dados vindos do Python
+    const rawData = {{ movimentacoes|tojson|safe }};
+    
+    // Processa os dados para o formato do Chart.js
+    // CORREÇÃO: Gera os últimos 7 dias garantidos para o eixo X, mesmo se não houver dados
+    const labels = [];
+    for (let i = 6; i >= 0; i--) {
+        let d = new Date();
+        d.setDate(d.getDate() - i);
+        let ano = d.getFullYear();
+        let mes = String(d.getMonth() + 1).padStart(2, '0');
+        let dia = String(d.getDate()).padStart(2, '0');
+        labels.push(`${ano}-${mes}-${dia}`);
+    }
+    
+    const dataSaidas = labels.map(dia => {
+        const found = rawData.find(r => r.dia === dia && r.acao === 'Saída/Empréstimo');
+        return found ? found.total : 0;
+    });
+
+    const dataDevolucoes = labels.map(dia => {
+        const found = rawData.find(r => r.dia === dia && r.acao === 'Devolução');
+        return found ? found.total : 0;
+    });
+
+    // Pega as cores do tema atual para aplicar no gráfico
+    const style = getComputedStyle(document.documentElement);
+    const colorText = style.getPropertyValue('--text-muted').trim() || '#666';
+    const colorBorder = style.getPropertyValue('--border-color').trim() || '#ddd';
+
+    // Configuração do Gráfico
+    const ctx = document.getElementById('chartMovimentacao').getContext('2d');
+    const chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels.map(d => d.split('-').reverse().slice(0,2).join('/')), // Formata DD/MM
+            datasets: [
+                {
+                    label: 'Saídas',
+                    data: dataSaidas,
+                    borderColor: '#4F46E5', // Primary Color
+                    backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                },
+                {
+                    label: 'Devoluções',
+                    data: dataDevolucoes,
+                    borderColor: '#10B981', // Success Color
+                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { 
+                y: { 
+                    beginAtZero: true, 
+                    ticks: { stepSize: 1, color: colorText },
+                    grid: { color: colorBorder }
+                },
+                x: {
+                    ticks: { color: colorText },
+                    grid: { color: colorBorder }
+                }
+            },
+            plugins: {
+                legend: {
+                    position: 'top',
+                    labels: { color: style.getPropertyValue('--text-main').trim() || '#333' }
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}

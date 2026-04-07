@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Registros de Uso{% endblock %}
+
+{% block content %}
+<div class="table-toolbar" style="padding: 1.25rem;">
+    
+    <!-- Painel de Filtros Profissional -->
+    <div class="filter-body">
+            <div class="input-with-icon">
+                <span class="material-icons-round">school</span>
+                <input type="text" id="filtroTurma" placeholder="Turma">
+            </div>
+            
+            <div class="input-with-icon">
+                <span class="material-icons-round">person</span>
+                <input type="text" id="filtroProfessor" placeholder="Professor">
+            </div>
+
+            <div class="input-with-icon">
+                <span class="material-icons-round">laptop</span>
+                <input type="text" id="filtroItens" placeholder="ID do Item (Ex: NB01)">
+            </div>
+            
+            <div style="display: flex; gap: 8px;">
+                <button type="button" id="btnFiltrar" class="btn btn-primary">
+                    <span class="material-icons-round">search</span>
+                    Filtrar
+                </button>
+                <button type="button" id="btnLimpar" class="btn btn-outline">
+                    <span class="material-icons-round">filter_alt_off</span>
+                    Limpar
+                </button>
+            </div>
+    </div>
+
+    <!-- Botão de Nova Sessão -->
+    {% if session['perm_movimentacao'] %}
+    <div style="display: flex; align-items: flex-start; margin-left: auto;">
+    <a href="{{ url_for('movements.registrar_sessao') }}" class="btn btn-primary">
+        <span class="material-icons-round">add</span> Nova Sessão
+    </a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="table-container">
+    <table class="table" id="tabelaSessoes" style="width:100%">
+        <thead>
+            <tr>
+                <th>Data Início</th>
+                <th>Turma</th>
+                <th>Professor</th>
+                <th>Programa</th>
+                <th>Qtd</th>
+                <th>Itens (IDs)</th>
+                <th>Observações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for sessao in sessoes %}
+            <tr>
+                <!-- Ordenação correta da data para o DataTables -->
+                <td data-sort="{{ sessao['data_inicio'] }}">{{ sessao['data_formatada'] }}</td>
+                <td>{{ sessao['turma'] }}</td>
+                <td>{{ sessao['professor'] }}</td>
+                <td><span class="status-badge status-disponivel">{{ sessao['programa'] }}</span></td>
+                <td style="font-weight: bold; text-align: center;">{{ sessao['quantidade_notebooks'] }}</td>
+                <td style="font-size: 0.9em; color: var(--text-muted); max-width: 300px;">
+                    {{ sessao['lista_itens'] or 'Não registrado' }}
+                </td>
+                <td>{{ sessao['observacoes'] }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+    $(document).ready(function() {
+        var table = $('#tabelaSessoes').DataTable({
+            "language": { "url": "//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json" },
+            "order": [[ 0, "desc" ]], // Ordena pela primeira coluna (Data) decrescente
+            "pageLength": 25,
+            "dom": 'rtip', // Remove a busca padrão (f) para usar a nossa
+            "fixedHeader": false, // DESATIVADO: Causava sobreposição
+            "responsive": true
+        });
+
+        // Lógica dos Filtros Customizados
+        $('#btnFiltrar').on('click', function() {
+            // Coluna 1: Turma
+            table.column(1).search($('#filtroTurma').val()).draw();
+            // Coluna 2: Professor
+            table.column(2).search($('#filtroProfessor').val()).draw();
+            // Coluna 5: Itens (IDs)
+            table.column(5).search($('#filtroItens').val()).draw();
+        });
+
+        $('#btnLimpar').on('click', function() {
+            $('.filter-panel input').val('');
+            table.search('').columns().search('').draw();
+        });
+    });
+</script>
+<!-- O estilo agora vem de static/style.css -->
+{% endblock %}

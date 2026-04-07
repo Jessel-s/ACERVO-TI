@@ -1,0 +1,9 @@
+flask
+flask-wtf
+pandas
+openpyxl
+pillow
+qrcode
+pyopenssl
+werkzeug
+pyinstaller

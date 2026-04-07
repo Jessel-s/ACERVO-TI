@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Gerenciar Manutenções{% endblock %}
+
+{% block content %}
+<div class="table-toolbar" style="justify-content: flex-end;">
+    <!-- Filtro Rápido (Opcional, mas mantém o padrão visual da barra) -->
+    <div class="filter-body" style="flex: 1;">
+        <div class="input-with-icon" style="max-width: 300px;">
+            <span class="material-icons-round">search</span>
+            <input type="text" id="buscaRapida" placeholder="Buscar na tabela...">
+        </div>
+    </div>
+
+    {% if session['perm_movimentacao'] %}
+    <a href="{{ url_for('inventory.inventario') }}" class="btn btn-primary">
+        <span class="material-icons-round">add</span> Novo Chamado
+    </a>
+    {% endif %}
+</div>
+
+<div class="table-container">
+    <table class="table" id="tabelaProblemas" style="width:100%; min-width: 800px;">
+        <thead>
+            <tr>
+                <th>Data Reporte</th>
+                <th>Notebook</th>
+                <th>Problema</th>
+                <th>Descrição</th>
+                <th>Responsável</th>
+                <th>Status</th>
+                <th style="text-align: center;">Ação</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for prob in problemas %}
+            <tr>
+                <td>{{ prob['data_formatada'] }}</td>
+                <td>
+                    <a href="{{ url_for('historico', notebook_id=prob['notebook_id']) }}" class="table-link">
+                        {{ prob['notebook_id'] }}
+                    </a>
+                    {% if prob['numero_carrinho'] %}
+                    <div class="text-muted" style="font-size: 0.85em;">#{{ prob['numero_carrinho'] }}</div>
+                    {% endif %}
+                </td>
+                <td>{{ prob['tipo_problema'] }}</td>
+                <td>{{ prob['descricao'] }}</td>
+                <td>{{ prob['responsavel'] }}</td>
+                <td>
+                    {% if prob['status'] == 'Aberto' %}
+                        <span class="status-badge status-manutencao">Aberto</span>
+                    {% else %}
+                        <span class="status-badge status-disponivel">Resolvido</span>
+                    {% endif %}
+                </td>
+                <td style="text-align: center;">
+                    {% if prob['status'] == 'Aberto' and session['perm_cadastro'] %}
+                    <form action="{{ url_for('maintenance.resolver_problema', problema_id=prob['id']) }}" method="POST" style="display:inline;" onsubmit="return confirm('Confirmar que o problema foi resolvido? Isso tornará o notebook disponível novamente.');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-success btn-sm" title="Resolver e Liberar">
+                            <span class="material-icons-round" style="font-size: 16px; margin-right: 4px;">check</span> Resolver
+                        </button>
+                    </form>
+                    {% elif prob['status'] == 'Resolvido' %}
+                        <span class="material-icons-round" style="color: var(--success);" title="Resolvido">check_circle</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+    $(document).ready(function() {
+        var table = $('#tabelaProblemas').DataTable({
+            "language": { 
+                "url": "//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json",
+                "emptyTable": "Nenhum chamado de manutenção no momento."
+            },
+            "order": [[ 0, "desc" ]], // Ordena pela data (coluna 0) decrescente
+            "dom": 'rtip', // 'r' processamento, 't' tabela, 'i' info, 'p' paginação
+            "pageLength": 25
+        });
+
+        // Conecta o input de busca customizado ao DataTables
+        $('#buscaRapida').on('keyup', function() {
+            table.search(this.value).draw();
+        });
+    });
+</script>
+{% endblock %}
